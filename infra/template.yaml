@@ -1,0 +1,207 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "FrostGate - Holiday Code-Freeze Blast-Radius & Break-Glass Gatekeeper (API Gateway HTTP API + Lambda Node 22 + DynamoDB TTL + SNS)"
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+  AllowedOrigins:
+    Type: String
+    Default: "*"
+    Description: Comma-separated CORS origins or * for hackathon demo
+  GithubToken:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: GitHub token with repo scope for higher rate limits and posting PR comments
+  GithubWebhookSecret:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: HMAC-SHA256 secret used to verify X-Hub-Signature-256 on GitHub webhooks
+  LambdaCodeBucket:
+    Type: String
+    Description: S3 bucket holding the packaged Lambda deployment zip
+  LambdaCodeKey:
+    Type: String
+    Description: S3 object key for the packaged Lambda deployment zip
+
+Resources:
+  FrostGateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "FrostGateTable-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl_epoch
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Project
+          Value: FrostGate
+        - Key: Event
+          Value: WeMakeDevs-AWS-Winter-Hacks
+
+  FrostGateAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "frostgate-holiday-alerts-${StageName}"
+      DisplayName: "FrostGate Holiday Freeze Alerts"
+      Tags:
+        - Key: Project
+          Value: FrostGate
+
+  FrostGateLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/frostgate-api-${StageName}"
+      RetentionInDays: 14
+
+  FrostGateLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "frostgate-lambda-role-${StageName}-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: FrostGateLeastPrivilege
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DynamoDBTableScoped
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:Query
+                  - dynamodb:DeleteItem
+                Resource: !GetAtt FrostGateTable.Arn
+              - Sid: SNSTopicScoped
+                Effect: Allow
+                Action:
+                  - sns:Publish
+                Resource: !Ref FrostGateAlertsTopic
+              - Sid: CloudWatchLogsScoped
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "${FrostGateLogGroup.Arn}:*"
+
+  FrostGateApiFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: FrostGateLogGroup
+    Properties:
+      FunctionName: !Sub "frostgate-api-${StageName}"
+      Runtime: nodejs22.x
+      Architectures:
+        - x86_64
+      Handler: index.handler
+      Role: !GetAtt FrostGateLambdaRole.Arn
+      MemorySize: 512
+      Timeout: 20
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Ref LambdaCodeKey
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref FrostGateTable
+          SNS_TOPIC_ARN: !Ref FrostGateAlertsTopic
+          AWS_REGION_NAME: !Ref AWS::Region
+          ALLOWED_ORIGINS: !Ref AllowedOrigins
+          GITHUB_TOKEN: !Ref GithubToken
+          GITHUB_WEBHOOK_SECRET: !Ref GithubWebhookSecret
+      Tags:
+        - Key: Project
+          Value: FrostGate
+
+  FrostGateHttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "frostgate-http-api-${StageName}"
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Hub-Signature-256
+          - X-GitHub-Event
+          - X-GitHub-Delivery
+        MaxAge: 600
+
+  FrostGateApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref FrostGateHttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt FrostGateApiFunction.Arn
+      PayloadFormatVersion: "2.0"
+
+  FrostGateDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref FrostGateHttpApi
+      RouteKey: "$default"
+      Target: !Sub "integrations/${FrostGateApiIntegration}"
+
+  FrostGateDefaultStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref FrostGateHttpApi
+      StageName: "$default"
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+
+  FrostGateLambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref FrostGateApiFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${FrostGateHttpApi}/*"
+
+Outputs:
+  ApiEndpoint:
+    Description: Live AWS API Gateway HTTP API endpoint
+    Value: !GetAtt FrostGateHttpApi.ApiEndpoint
+  TableName:
+    Description: DynamoDB table storing leases, freeze configs, audit ledger, and webhook idempotency keys
+    Value: !Ref FrostGateTable
+  TableArn:
+    Description: DynamoDB table ARN
+    Value: !GetAtt FrostGateTable.Arn
+  SnsTopicArn:
+    Description: SNS topic ARN for holiday break-glass and block escalations
+    Value: !Ref FrostGateAlertsTopic
+  FunctionName:
+    Description: Deployed AWS Lambda function name
+    Value: !Ref FrostGateApiFunction
+  Region:
+    Description: AWS deployment region
+    Value: !Ref AWS::Region

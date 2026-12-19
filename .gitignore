@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds & Bundles
+dist/
+out/
+.next/
+coverage/
+*.zip
+*.tar.gz
+.aws-sam/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+aws-exports.js
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# QA temporary captures
+qa-screenshots/

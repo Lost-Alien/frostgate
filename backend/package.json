@@ -1,0 +1,33 @@
+{
+  "name": "frostgate-backend",
+  "version": "1.0.0",
+  "description": "FrostGate Holiday Code-Freeze Blast-Radius & Break-Glass Gatekeeper backend (AWS Lambda + Cedar WASM + DynamoDB + SNS)",
+  "author": "Dev Kumar Sharma <devkumar31478@gmail.com>",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build-lambda.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "tsx watch src/devServer.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.758.0",
+    "@aws-sdk/client-sns": "^3.758.0",
+    "@aws-sdk/lib-dynamodb": "^3.758.0",
+    "@cedar-policy/cedar-wasm": "4.16.0",
+    "@lezer/python": "1.1.22",
+    "node-sql-parser": "5.4.0",
+    "typescript": "^5.8.2",
+    "yaml": "2.9.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.147",
+    "@types/node": "^22.13.5",
+    "esbuild": "0.28.2",
+    "tsx": "^4.19.3",
+    "vitest": "^3.0.7"
+  }
+}
