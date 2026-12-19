@@ -16,10 +16,15 @@ $Bucket = "frostgate-deploy-$AccountId-$Region"
 Write-Host "Deploying FrostGate backend to AWS Account $AccountId in $Region (bucket: $Bucket)..." -ForegroundColor Cyan
 
 # Ensure deployment bucket exists (private, encrypted)
-aws s3api head-bucket --bucket $Bucket --profile $Profile --region $Region 2>$null
-if ($LASTEXITCODE -ne 0) {
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+aws s3api head-bucket --bucket $Bucket --profile $Profile --region $Region *>$null
+$bucketExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEap
+if (-not $bucketExists) {
     Write-Host "Creating deployment S3 bucket $Bucket..."
     aws s3api create-bucket --bucket $Bucket --region $Region --profile $Profile --create-bucket-configuration LocationConstraint=$Region | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed to create S3 bucket $Bucket." }
     aws s3api put-public-access-block --bucket $Bucket --profile $Profile --region $Region --public-access-block-configuration "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true" | Out-Null
 }
 
@@ -30,7 +35,9 @@ if ($LASTEXITCODE -ne 0) { throw "Lambda build failed." }
 
 $ZipPath = Join-Path $PSScriptRoot "..\backend\dist\frostgate-lambda.zip"
 if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
-Compress-Archive -Path ".\dist\lambda\*" -DestinationPath $ZipPath -Force
+# Use Python zipfile so nested paths always use POSIX forward slashes for Linux AWS Lambda
+python -c "import os, zipfile; root = os.path.abspath('dist/lambda'); zf = zipfile.ZipFile('dist/frostgate-lambda.zip', 'w', zipfile.ZIP_DEFLATED); [zf.write(os.path.join(dp, f), os.path.relpath(os.path.join(dp, f), root).replace(os.sep, '/')) for dp, _, fs in os.walk(root) for f in fs]; zf.close(); print('Zip entries:', zipfile.ZipFile('dist/frostgate-lambda.zip').namelist())"
+if ($LASTEXITCODE -ne 0) { throw "Lambda zip packaging failed." }
 $Timestamp = Get-Date -Format "yyyyMMddHHmmss"
 $S3Key = "lambda/frostgate-$Timestamp.zip"
 Write-Host "Uploading Lambda zip to s3://$Bucket/$S3Key..."
