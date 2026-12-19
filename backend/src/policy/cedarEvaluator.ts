@@ -101,7 +101,7 @@ function buildHumanSummary(
 
   if (!input.freezeActive) {
     return {
-      verdict: "Allowed — Freeze Window Inactive",
+      verdict: "Allowed: Freeze Window Inactive",
       summary: `No holiday code freeze is active for ${input.repo}. Standard branch checks apply (Blast Radius ${input.blastRadiusScore}/100).`,
     };
   }
@@ -116,27 +116,27 @@ function buildHumanSummary(
 
   if (decision === "ALLOW") {
     return {
-      verdict: "Allowed — Low Holiday Risk",
+      verdict: "Allowed: Low Holiday Risk",
       summary: `Blast Radius ${input.blastRadiusScore}/100 is below the freeze threshold (${input.threshold}) with no destructive database or IAM changes. Safe to merge during ${input.freezeWindowLabel}.`,
     };
   }
 
   if (leaseStatus === "SHA_MISMATCH" && input.activeLease) {
     return {
-      verdict: "Blocked — New Commit Invalidated Lease",
+      verdict: "Blocked: New Commit Invalidated Lease",
       summary: `Break-glass lease ${input.activeLease.incidentId} was scoped to commit ${input.activeLease.headSha.slice(0, 8)}, not ${input.headSha.slice(0, 8)}. Re-request emergency approval for the new code.`,
     };
   }
 
   if (leadFinding) {
     return {
-      verdict: `Blocked — ${leadFinding.severity === "CRITICAL" ? "Critical Risk" : "High Blast Radius"} During Winter Freeze`,
+      verdict: `Blocked: ${leadFinding.severity === "CRITICAL" ? "Critical Risk" : "High Blast Radius"} During Winter Freeze`,
       summary: `${leadFinding.summary} Blocked so ${protectedLabel}.`,
     };
   }
 
   return {
-    verdict: "Blocked — Exceeds Winter Freeze Threshold",
+    verdict: "Blocked: Exceeds Winter Freeze Threshold",
     summary: `Blast Radius ${input.blastRadiusScore}/100 meets or exceeds the freeze limit (${input.threshold}). Wait until ${input.freezeWindowLabel} ends or request a single-use Break-Glass Lease.`,
   };
 }
@@ -182,7 +182,7 @@ export function evaluateHolidayFreezePolicy(input: CedarEvaluationInput): CedarE
     return {
       decision: "DENY",
       breakGlassStatus: leaseStatus,
-      plainEnglishVerdict: "Blocked — Policy Evaluation Error (Fail Closed)",
+      plainEnglishVerdict: "Blocked: Policy Evaluation Error (Fail Closed)",
       plainEnglishSummary: "FrostGate failed closed because the AWS Cedar policy engine returned an error.",
       cedar: {
         decision: "DENY",

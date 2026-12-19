@@ -133,7 +133,7 @@ export function analyzePullRequestFiles(
       file: files[0]?.filename ?? "repository",
       line: 1,
       astNode: "HolidayRosterCheck",
-      parser: "json-ast",
+      parser: "holiday-roster-check",
       points: 20,
       summary: `${ooo.matchedOooCount}/${ooo.matchedTotalCount} owners for these paths are on winter break (${names}).`,
       snippet: `Freeze window: ${config.windowLabel} | Active on-call: ${ooo.onCallEngineers.map((e) => e.name).join(", ") || "skeleton rotation"}`,
@@ -150,7 +150,7 @@ export function analyzePullRequestFiles(
     label: f.ruleId,
     category: f.category,
     points: f.points,
-    detail: `${f.file}:${f.line} — ${f.summary}`,
+    detail: `${f.file}:${f.line}: ${f.summary}`,
   }));
 
   const rawSum = allFindings.reduce((acc, item) => acc + item.points, 0);

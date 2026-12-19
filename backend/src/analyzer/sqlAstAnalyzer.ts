@@ -119,6 +119,10 @@ function extractTableName(node: Record<string, unknown>): string {
     const first = tableField[0] as Record<string, unknown>;
     if (typeof first.table === "string") return first.table;
   }
+  if (tableField && typeof tableField === "object" && !Array.isArray(tableField)) {
+    const obj = tableField as Record<string, unknown>;
+    if (typeof obj.table === "string") return obj.table;
+  }
   const nameField = node.name;
   if (Array.isArray(nameField) && nameField[0] && typeof nameField[0] === "object") {
     const first = nameField[0] as Record<string, unknown>;
@@ -293,7 +297,10 @@ export function analyzeSqlAst(filename: string, sourceText: string): AstFinding[
 
       if (type === "create" && String(ast.keyword ?? "").toLowerCase() === "index") {
         const indexType = String(ast.index_type ?? "").toLowerCase();
-        const isConcurrent = indexType === "concurrently" || /\bCONCURRENTLY\b/i.test(stmt.sql);
+        const isConcurrent =
+          ast.concurrently !== null && ast.concurrently !== undefined
+            ? Boolean(ast.concurrently)
+            : indexType === "concurrently";
         if (!isConcurrent) {
           findings.push({
             ruleId: "SQL-IDX-001",

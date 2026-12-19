@@ -22,6 +22,7 @@ describe("Deterministic AST Analyzers (Zero Regex Pretense)", () => {
       astNode: "CreateIndexStatement",
       line: 2,
       points: 20,
+      metadata: { table: "orders" },
     });
     expect(findings[1]).toMatchObject({
       ruleId: "SQL-ALTER-001",
