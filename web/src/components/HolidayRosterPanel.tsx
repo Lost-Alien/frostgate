@@ -1,18 +1,20 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Users, Save, Snowflake } from "lucide-react";
-import { saveConfig } from "@/lib/api";
+import { Users, Save, Snowflake, RotateCcw } from "lucide-react";
+import { DEMO_REPO, saveConfig, resetConfig } from "@/lib/api";
 import type { FreezeConfig, RosterStatus } from "@/lib/types";
 
 interface Props {
   config: FreezeConfig | null;
   onConfigSaved: (config: FreezeConfig) => void;
+  onConfigReset?: (config: FreezeConfig) => void;
 }
 
-export function HolidayRosterPanel({ config, onConfigSaved }: Props) {
+export function HolidayRosterPanel({ config, onConfigSaved, onConfigReset }: Props) {
   const [draft, setDraft] = useState<FreezeConfig | null>(config);
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +66,24 @@ export function HolidayRosterPanel({ config, onConfigSaved }: Props) {
     }
   };
 
+  const handleReset = async () => {
+    if (!draft) return;
+    setError(null);
+    setSavedNotice(null);
+    setResetting(true);
+    try {
+      const { data } = await resetConfig(draft.repo || DEMO_REPO);
+      setDraft(data.config);
+      if (onConfigReset) onConfigReset(data.config);
+      else onConfigSaved(data.config);
+      setSavedNotice("Sandbox restored to default winter freeze state and any active lease revoked.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset sandbox config.");
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <section className="fg-card p-5 sm:p-6" aria-label="Holiday freeze calendar and roster">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -77,15 +97,26 @@ export function HolidayRosterPanel({ config, onConfigSaved }: Props) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="fg-btn-press fg-focus inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60 shrink-0"
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saving ? "Saving..." : "Save to DynamoDB"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={saving || resetting}
+            className="fg-btn-press fg-focus inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-900/15 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {resetting ? "Resetting..." : "Reset defaults"}
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving || resetting}
+            className="fg-btn-press fg-focus inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving ? "Saving..." : "Save to DynamoDB"}
+          </button>
+        </div>
       </div>
 
       {/* Window Controls */}
@@ -128,7 +159,25 @@ export function HolidayRosterPanel({ config, onConfigSaved }: Props) {
       <div className="mt-4 divide-y divide-slate-900/6 border border-slate-900/8 rounded-xl overflow-hidden">
         {draft.roster.map((member) => {
           const ooo = member.status === "WINTER_OOO";
-          return (
+          const handleReset = async () => {
+    if (!draft) return;
+    setError(null);
+    setSavedNotice(null);
+    setResetting(true);
+    try {
+      const { data } = await resetConfig(draft.repo || DEMO_REPO);
+      setDraft(data.config);
+      if (onConfigReset) onConfigReset(data.config);
+      else onConfigSaved(data.config);
+      setSavedNotice("Sandbox restored to default winter freeze state and any active lease revoked.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset sandbox config.");
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  return (
             <div
               key={member.id}
               className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 bg-white"

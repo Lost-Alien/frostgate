@@ -356,6 +356,11 @@ export function FrostGateApp() {
               setConfig(updated);
               showToast("ok", "Freeze config updated in DynamoDB.");
             }}
+            onConfigReset={(updated) => {
+              setConfig(updated);
+              setActiveLease(null);
+              showToast("ok", "Sandbox reset to default winter freeze state.");
+            }}
           />
 
           <AuditLedgerTable

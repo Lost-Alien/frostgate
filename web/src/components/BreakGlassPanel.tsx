@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { KeyRound, Lock, Trash2, Zap, CheckCircle2, AlertTriangle } from "lucide-react";
+import { KeyRound, Lock, Trash2, Zap, CheckCircle2, AlertTriangle, Copy, Check } from "lucide-react";
 import {
   DEMO_REPO,
   acquireLease,
@@ -40,6 +40,17 @@ export function BreakGlassPanel({
   const [raceBusy, setRaceBusy] = useState(false);
   const [raceResult, setRaceResult] = useState<RaceTestResult | null>(null);
   const [raceError, setRaceError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyRequestId = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedId(key);
+      window.setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      // Clipboard unavailable in restricted browser context
+    }
+  };
 
   useEffect(() => {
     if (targetPrNumber) setPrNumber(targetPrNumber);
@@ -357,12 +368,12 @@ export function BreakGlassPanel({
                         : "bg-[#fbecec] border-[#b92b2b]/25"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-mono text-[11px] font-semibold text-slate-900 whitespace-nowrap">
                         {c.contender}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap shrink-0 ${
                           won
                             ? "bg-white text-[#0a634d]"
                             : "bg-white text-[#962222]"
@@ -380,8 +391,25 @@ export function BreakGlassPanel({
                       {won ? "Lock acquired in DynamoDB" : c.errorCode || "Rejected cleanly"}
                     </div>
                     <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono text-slate-600 tabular-nums">
-                      <span>{c.latencyMs}ms</span>
-                      <span className="truncate max-w-[130px]">{c.awsRequestId}</span>
+                      <span>DynamoDB latency</span>
+                      <span className="font-semibold text-slate-900">{c.latencyMs}ms</span>
+                    </div>
+                    <div className="mt-2 rounded-lg bg-white/75 border border-black/8 px-2 py-1.5 flex items-start justify-between gap-2">
+                      <span className="font-mono text-[10px] leading-snug text-slate-700 break-all">
+                        {c.awsRequestId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void copyRequestId(c.contender, c.awsRequestId)}
+                        aria-label={`Copy Request ID for ${c.contender}`}
+                        className="fg-focus shrink-0 text-slate-500 hover:text-slate-900 mt-0.5"
+                      >
+                        {copiedId === c.contender ? (
+                          <Check className="h-3 w-3 text-[#0a634d]" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </button>
                     </div>
                   </div>
                 );

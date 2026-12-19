@@ -82,6 +82,13 @@ export async function saveConfig(config: FreezeConfig) {
   });
 }
 
+export async function resetConfig(repo = DEMO_REPO) {
+  return apiFetch<{ config: FreezeConfig; reset: boolean; awsRequestId: string }>("/config/reset", {
+    method: "POST",
+    body: JSON.stringify({ repo }),
+  });
+}
+
 export async function evaluatePr(payload: {
   repo?: string;
   prNumber?: number;

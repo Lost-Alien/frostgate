@@ -227,7 +227,7 @@ export function PrGateEvaluator({
               How this score was calculated
             </h3>
             <span className="font-mono text-xs text-slate-500 tabular-nums">
-              {evaluation.filesAnalyzed} files parsed in {evaluation.latencyMs}ms
+              {evaluation.filesAnalyzed} {evaluation.filesAnalyzed === 1 ? "file" : "files"} parsed in {evaluation.latencyMs}ms
             </span>
           </div>
 
