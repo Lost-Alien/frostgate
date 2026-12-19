@@ -1,5 +1,5 @@
-import { FrostGateApp } from "@/components/FrostGateApp";
+import { FrostGateConsole } from "@/components/FrostGateConsole";
 
 export default function HomePage() {
-  return <FrostGateApp />;
+  return <FrostGateConsole />;
 }

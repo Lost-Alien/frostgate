@@ -1,7 +1,7 @@
 {
   "name": "frostgate-web",
   "version": "1.0.0",
-  "description": "FrostGate Holiday Code-Freeze Command Center (Next.js App Router, Tailwind v4, motion/react)",
+  "description": "FrostGate Holiday Code-Freeze Command Center (Next.js App Router + AWS Cloudscape Design System)",
   "author": "Dev Kumar Sharma <devkumar31478@gmail.com>",
   "license": "MIT",
   "private": true,
@@ -12,18 +12,17 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "lucide-react": "^0.511.0",
-    "motion": "^12.16.0",
+    "@cloudscape-design/components": "^3.0.1441",
+    "@cloudscape-design/design-tokens": "^3.0.121",
+    "@cloudscape-design/global-styles": "^1.0.73",
     "next": "^15.3.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.8",
     "@types/node": "^22.13.5",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",
-    "tailwindcss": "^4.1.8",
     "typescript": "^5.8.2"
   }
 }

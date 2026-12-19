@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   reactStrictMode: true,
+  transpilePackages: [
+    "@cloudscape-design/components",
+    "@cloudscape-design/component-toolkit",
+  ],
 };
 
 export default nextConfig;
