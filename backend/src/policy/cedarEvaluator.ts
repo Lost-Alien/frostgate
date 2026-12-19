@@ -1,18 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import * as cedar from "@cedar-policy/cedar-wasm/nodejs";
 import type { AstFinding, BreakGlassLease, CedarTrace } from "../types.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 function resolvePolicyPath(): string {
   const candidates = [
-    path.resolve(__dirname, "../../policies/holiday_freeze.cedar"),
-    path.resolve(__dirname, "./policies/holiday_freeze.cedar"),
     path.resolve(process.cwd(), "policies/holiday_freeze.cedar"),
     path.resolve(process.cwd(), "backend/policies/holiday_freeze.cedar"),
+    "/var/task/policies/holiday_freeze.cedar",
   ];
+  if (typeof __dirname === "string") {
+    candidates.unshift(
+      path.resolve(__dirname, "./policies/holiday_freeze.cedar"),
+      path.resolve(__dirname, "../../policies/holiday_freeze.cedar")
+    );
+  }
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }
