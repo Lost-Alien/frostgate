@@ -270,6 +270,7 @@ export class DynamoFrostGateStore implements FrostGateStore {
     } catch (err) {
       const latencyMs = Math.round((performance.now() - started) * 10) / 10;
       if (isConditionalCheckFailed(err)) {
+        const conflictReqId = (err as { $metadata?: { requestId?: string } })?.$metadata?.requestId;
         const existing = await this.doc.send(
           new GetCommand({
             TableName: this.tableName,
@@ -283,6 +284,7 @@ export class DynamoFrostGateStore implements FrostGateStore {
           conflict: (existing.Item?.lease as BreakGlassLease | undefined) ?? null,
           errorCode: "ConditionalCheckFailedException",
           latencyMs,
+          awsRequestId: conflictReqId ?? existing.$metadata.requestId,
         };
       }
       throw err;
@@ -483,6 +485,7 @@ export class InMemoryFrostGateStore implements FrostGateStore {
         conflict: existing.lease,
         errorCode: "ConditionalCheckFailedException",
         latencyMs: Math.round((performance.now() - started) * 10) / 10,
+        awsRequestId: `mem-${crypto.randomBytes(4).toString("hex")}`,
       };
     }
 

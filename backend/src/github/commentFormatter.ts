@@ -37,7 +37,7 @@ export function formatPrComment(ev: EvaluationResult): string {
     lines.push("### Deterministic AST Findings");
     for (const f of ev.findings) {
       lines.push(
-        `- **\`${f.file}:${f.line}\`** · \`${f.astNode}\` (*${f.parser}*) — ${f.summary}`
+        `- **\`${f.file}:${f.line}\`** · \`${f.astNode}\` (*${f.parser}*): ${f.summary}`
       );
       if (f.snippet) {
         lines.push(`  \`\`\`\n  ${f.snippet}\n  \`\`\``);
@@ -49,7 +49,7 @@ export function formatPrComment(ev: EvaluationResult): string {
   if (ev.rollbackRunbook.length > 0) {
     lines.push("### AST-Grounded Rollback Runbook");
     for (const step of ev.rollbackRunbook) {
-      lines.push(`${step.step}. **${step.title}** — ${step.detail}`);
+      lines.push(`${step.step}. **${step.title}**: ${step.detail}`);
       if (step.command) {
         lines.push(`   \`\`\`bash\n   ${step.command}\n   \`\`\``);
       }

@@ -119,4 +119,65 @@ describe("Concurrency, Idempotency, Append-Only Audit & HMAC Security", () => {
     );
     expect(res.statusCode).toBe(422);
   });
+
+  it("responds 200 pong to HMAC-verified GitHub webhook ping events", async () => {
+    const secret = "winter-freeze-ping-secret";
+    const body = JSON.stringify({ zen: "Keep holidays quiet." });
+    const goodSig = "sha256=" + crypto.createHmac("sha256", secret).update(body).digest("hex");
+    const store = new InMemoryFrostGateStore();
+    const notifier = new SnsNotifier(undefined, "ap-south-1");
+    const res = await handleHttpRequest(
+      {
+        method: "POST",
+        path: "/webhooks/github",
+        query: {},
+        headers: {
+          "x-hub-signature-256": goodSig,
+          "x-github-event": "ping",
+          "x-github-delivery": "ping-001",
+        },
+        rawBody: body,
+        awsRequestId: "req-ping-1",
+      },
+      { store, notifier, githubWebhookSecret: secret, region: "ap-south-1" }
+    );
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toMatchObject({ pong: true, zen: "Keep holidays quiet." });
+  });
+
+  it("resets freeze config defaults and revokes any active lease via POST /config/reset", async () => {
+    const store = new InMemoryFrostGateStore();
+    const notifier = new SnsNotifier(undefined, "ap-south-1");
+    const repo = "Lost-Alien/frostgate-holiday-shop";
+    const cfg = await store.getFreezeConfig(repo);
+    await store.putFreezeConfig({ ...cfg, freezeActive: false, blastRadiusThreshold: 99 });
+    await store.acquireBreakGlassLease({
+      repo,
+      prNumber: 2,
+      headSha: "996f479a43a38bd6b0aa2854eb761087584621af",
+      holder: "rohan-oncall",
+      approver: "ananya-lead",
+      incidentId: "SEV1-2041",
+      reason: "Test lease before sandbox reset",
+      ttlMinutes: 15,
+    });
+
+    const res = await handleHttpRequest(
+      {
+        method: "POST",
+        path: "/config/reset",
+        query: {},
+        headers: { "content-type": "application/json" },
+        rawBody: JSON.stringify({ repo }),
+        awsRequestId: "req-reset-1",
+      },
+      { store, notifier, region: "ap-south-1" }
+    );
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body) as { reset: boolean; config: { freezeActive: boolean; blastRadiusThreshold: number } };
+    expect(body.reset).toBe(true);
+    expect(body.config.freezeActive).toBe(true);
+    expect(body.config.blastRadiusThreshold).toBe(40);
+    expect(await store.getActiveLease(repo)).toBeNull();
+  });
 });

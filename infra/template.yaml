@@ -9,11 +9,15 @@ Parameters:
     Type: String
     Default: "*"
     Description: Comma-separated CORS origins or * for hackathon demo
+  AllowedGithubRepo:
+    Type: String
+    Default: "Lost-Alien/frostgate-holiday-shop"
+    Description: Allowlisted owner/repo permitted to use GITHUB_TOKEN for API reads and PR comments
   GithubToken:
     Type: String
     Default: ""
     NoEcho: true
-    Description: GitHub token with repo scope for higher rate limits and posting PR comments
+    Description: Optional Fine-Grained GitHub PAT scoped strictly to AllowedGithubRepo (Contents Read, Pull requests Read & Write)
   GithubWebhookSecret:
     Type: String
     Default: ""
@@ -125,6 +129,7 @@ Resources:
           SNS_TOPIC_ARN: !Ref FrostGateAlertsTopic
           AWS_REGION_NAME: !Ref AWS::Region
           ALLOWED_ORIGINS: !Ref AllowedOrigins
+          ALLOWED_GITHUB_REPO: !Ref AllowedGithubRepo
           GITHUB_TOKEN: !Ref GithubToken
           GITHUB_WEBHOOK_SECRET: !Ref GithubWebhookSecret
       Tags:

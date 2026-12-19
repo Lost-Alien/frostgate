@@ -11,6 +11,7 @@ import {
 import { analyzePullRequestFiles } from "./analyzer/index.js";
 import { evaluateHolidayFreezePolicy } from "./policy/cedarEvaluator.js";
 import {
+  buildDefaultFreezeConfig,
   DynamoFrostGateStore,
   InMemoryFrostGateStore,
   type FrostGateStore,
@@ -40,6 +41,7 @@ export interface FrostGateRuntimeDeps {
   notifier: SnsNotifier;
   githubToken?: string;
   githubWebhookSecret?: string;
+  allowedGithubRepo?: string;
   region: string;
 }
 
@@ -96,6 +98,7 @@ export function createRuntimeDepsFromEnv(): FrostGateRuntimeDeps {
     notifier,
     githubToken: process.env.GITHUB_TOKEN,
     githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
+    allowedGithubRepo: process.env.ALLOWED_GITHUB_REPO || DEFAULT_DEMO_REPO,
     region,
   };
 }
@@ -107,8 +110,10 @@ async function runEvaluation(
   options: { postComment: boolean; overrideHeadSha?: string; awsRequestId: string }
 ): Promise<EvaluationResult> {
   const started = performance.now();
+  const allowedRepo = deps.allowedGithubRepo || DEFAULT_DEMO_REPO;
+  const isAllowedRepo = repo.toLowerCase() === allowedRepo.toLowerCase();
   const [prCtx, config, activeLease] = await Promise.all([
-    fetchPullRequestContext(repo, prNumber, deps.githubToken),
+    fetchPullRequestContext(repo, prNumber, isAllowedRepo ? deps.githubToken : undefined),
     deps.store.getFreezeConfig(repo),
     deps.store.getActiveLease(repo),
   ]);
@@ -193,7 +198,7 @@ async function runEvaluation(
     latencyMs: Math.round((performance.now() - started) * 10) / 10,
   };
 
-  if (options.postComment && deps.githubToken) {
+  if (options.postComment && deps.githubToken && isAllowedRepo) {
     try {
       const comment = await postPrComment(repo, prNumber, formatPrComment(evaluation), deps.githubToken);
       if (comment) evaluation.githubCommentUrl = comment.commentUrl;
@@ -205,6 +210,13 @@ async function runEvaluation(
         awsRequestId: options.awsRequestId,
       });
     }
+  } else if (options.postComment && !isAllowedRepo) {
+    logStructured("WARN", "github_comment_blocked_allowlist", {
+      repo,
+      prNumber,
+      allowedRepo,
+      awsRequestId: options.awsRequestId,
+    });
   }
 
   const auditKey = await deps.store.appendAuditRecord(evaluation);
@@ -247,6 +259,7 @@ export async function handleHttpRequest(
         tableName: deps.store.tableName,
         snsTopicConfigured: Boolean(deps.notifier.topicArn),
         githubTokenConfigured: Boolean(deps.githubToken),
+        allowedGithubRepo: deps.allowedGithubRepo || DEFAULT_DEMO_REPO,
         webhookSecretConfigured: Boolean(deps.githubWebhookSecret),
         awsRequestId: req.awsRequestId,
         timestampIso: new Date().toISOString(),
@@ -269,6 +282,16 @@ export async function handleHttpRequest(
         awsRequestId: req.awsRequestId,
       });
       return jsonResponse(200, { config: saved, awsRequestId: req.awsRequestId });
+    }
+
+    if (method === "POST" && normalizedPath === "/config/reset") {
+      const body = RevokeLeaseRequestSchema.partial().parse(parseJsonBody(req.rawBody));
+      const repo = body.repo || DEFAULT_DEMO_REPO;
+      const defaultConfig = buildDefaultFreezeConfig(repo);
+      const saved = await deps.store.putFreezeConfig(defaultConfig);
+      await deps.store.revokeLease(repo);
+      logStructured("INFO", "config_reset", { repo, awsRequestId: req.awsRequestId });
+      return jsonResponse(200, { config: saved, reset: true, awsRequestId: req.awsRequestId });
     }
 
     if (method === "POST" && normalizedPath === "/evaluate") {
@@ -444,11 +467,24 @@ export async function handleHttpRequest(
 
       const eventName = getHeader(req.headers, "x-github-event") || "";
       const payload = parseJsonBody(req.rawBody) as {
+        zen?: string;
         action?: string;
         number?: number;
         repository?: { full_name?: string };
         pull_request?: { number?: number };
       };
+
+      if (eventName === "ping") {
+        logStructured("INFO", "webhook_ping", {
+          deliveryId: deliveryId ?? null,
+          awsRequestId: req.awsRequestId,
+        });
+        return jsonResponse(200, {
+          pong: true,
+          zen: payload.zen ?? "ok",
+          awsRequestId: req.awsRequestId,
+        });
+      }
 
       if (eventName !== "pull_request" || !["opened", "synchronize", "reopened"].includes(payload.action || "")) {
         return jsonResponse(200, {

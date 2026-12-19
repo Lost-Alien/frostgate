@@ -1,5 +1,5 @@
 param(
-    [string]$Profile = "telegram-affiliate",
+    [string]$Profile = $(if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "default" }),
     [string]$Region = "ap-south-1",
     [string]$Stage = "prod",
     [string]$StackName = "frostgate-web-prod"
