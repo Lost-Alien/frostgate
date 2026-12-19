@@ -96,6 +96,14 @@ flowchart LR
 
 ---
 
+## Security Model (Public Sandbox vs. Production)
+
+- **Repository Allowlist & Zero Broad Tokens:** `GITHUB_TOKEN` is optional and never harvested from local CLI credentials. When supplied, it must be a Fine-Grained PAT scoped solely to `ALLOWED_GITHUB_REPO` (`Lost-Alien/frostgate-holiday-shop`, Contents: Read, Pull requests: Read & Write). External public PR URLs are fetched unauthenticated (read-only) and comment posting is blocked outside the allowlist.
+- **Webhook Integrity & Replay Protection:** Every `POST /webhooks/github` request verifies `X-Hub-Signature-256` using HMAC-SHA256 + `crypto.timingSafeEqual` (returning `401` on mismatch), responds `200` to `ping` events, and claims `X-GitHub-Delivery` atomically in DynamoDB (`DELIVERY#<id>`, 24h TTL).
+- **Public Demo Sandbox Controls:** This hackathon deployment keeps the Command Center open so judges can click through PR evaluations, Break-Glass leases, and roster toggles without signing in. A one-click **Reset defaults** control (`POST /config/reset`) restores the default Winter Freeze state and clears any active lease. Production deployments should sit behind AWS IAM / API Gateway JWT authorizers (Amazon Cognito or GitHub OIDC).
+
+---
+
 ## Local Development & Verification
 
 ```bash
