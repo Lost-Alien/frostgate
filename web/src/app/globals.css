@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+:root {
+  --fg-obsidian: #0a0f14;
+  --fg-slate: #111821;
+  --fg-slate-soft: #17212d;
+  --fg-canvas: #f4f6f9;
+  --fg-surface: #ffffff;
+  --fg-ink: #0f172a;
+  --fg-muted: #526071;
+  --fg-hairline: rgba(15, 23, 42, 0.09);
+  --fg-hairline-dark: rgba(255, 255, 255, 0.11);
+  --fg-cobalt: #0e6ba8;
+  --fg-cobalt-hover: #0b5688;
+  --fg-allow: #0d7a5f;
+  --fg-allow-bg: #e7f6f1;
+  --fg-block: #b92b2b;
+  --fg-block-bg: #fbecec;
+  --fg-amber: #a8560b;
+  --fg-amber-bg: #fdf3e6;
+}
+
+@theme inline {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: var(--fg-canvas);
+  color: var(--fg-ink);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.fg-card {
+  background-color: var(--fg-surface);
+  border: 1px solid var(--fg-hairline);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(10, 15, 20, 0.04), 0 8px 24px -16px rgba(10, 15, 20, 0.12);
+}
+
+.fg-btn-press {
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fg-btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fg-btn-press {
+    transition-duration: 0ms;
+  }
+}
+
+.fg-focus:focus-visible {
+  outline: 2px solid var(--fg-cobalt);
+  outline-offset: 2px;
+}
+
+.fg-focus-dark:focus-visible {
+  outline: 2px solid #7cc4fa;
+  outline-offset: 2px;
+}

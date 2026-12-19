@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "FrostGate Command Center static hosting via AWS Amplify Hosting (HTTPS)"
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+
+Resources:
+  FrostGateAmplifyApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub "frostgate-command-center-${StageName}"
+      Platform: WEB
+      CustomRules:
+        - Source: "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>"
+          Target: /index.html
+          Status: "200"
+      Tags:
+        - Key: Project
+          Value: FrostGate
+
+  FrostGateAmplifyBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt FrostGateAmplifyApp.AppId
+      BranchName: !Ref StageName
+      EnableAutoBuild: false
+      Stage: PRODUCTION
+      Tags:
+        - Key: Project
+          Value: FrostGate
+
+Outputs:
+  AmplifyAppId:
+    Value: !GetAtt FrostGateAmplifyApp.AppId
+  BranchName:
+    Value: !Ref FrostGateAmplifyBranch
+  FrontendUrl:
+    Value: !Sub "https://${StageName}.${FrostGateAmplifyApp.DefaultDomain}"
