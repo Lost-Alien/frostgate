@@ -35,3 +35,7 @@ qa-screenshots/
 
 # TypeScript incremental cache
 *.tsbuildinfo
+
+# Local agent instructions & skills
+.agents/
+AGENTS.md

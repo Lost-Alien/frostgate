@@ -103,6 +103,34 @@ describe("Concurrency, Idempotency, Append-Only Audit & HMAC Security", () => {
     expect(res.statusCode).toBe(401);
   });
 
+  it("fails closed when the GitHub webhook secret is missing or empty", async () => {
+    const body = JSON.stringify({ action: "opened", number: 1 });
+    expect(verifyGithubSignature(body, undefined, undefined)).toEqual({
+      valid: false,
+      reason: "webhook_secret_not_configured",
+    });
+    expect(verifyGithubSignature(body, "sha256=abc", "   ")).toEqual({
+      valid: false,
+      reason: "webhook_secret_not_configured",
+    });
+
+    const store = new InMemoryFrostGateStore();
+    const notifier = new SnsNotifier(undefined, "ap-south-1");
+    const res = await handleHttpRequest(
+      {
+        method: "POST",
+        path: "/webhooks/github",
+        query: {},
+        headers: { "x-hub-signature-256": "sha256=0000" },
+        rawBody: body,
+        awsRequestId: "req-sec-empty",
+      },
+      { store, notifier, githubWebhookSecret: "", region: "ap-south-1" }
+    );
+    expect(res.statusCode).toBe(401);
+    expect(JSON.parse(res.body)).toMatchObject({ reason: "webhook_secret_not_configured" });
+  });
+
   it("rejects malformed Break-Glass lease inputs with HTTP 422", async () => {
     const store = new InMemoryFrostGateStore();
     const notifier = new SnsNotifier(undefined, "ap-south-1");

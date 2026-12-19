@@ -10,7 +10,7 @@ export function verifyGithubSignature(
   secret: string | undefined
 ): { valid: boolean; reason?: string } {
   if (!secret || secret.trim().length === 0) {
-    return { valid: true, reason: "webhook_secret_not_configured" };
+    return { valid: false, reason: "webhook_secret_not_configured" };
   }
   if (!signatureHeader || !signatureHeader.startsWith("sha256=")) {
     return { valid: false, reason: "missing_or_malformed_signature_header" };
