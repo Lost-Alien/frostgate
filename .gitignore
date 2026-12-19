@@ -32,3 +32,6 @@ Thumbs.db
 
 # QA temporary captures
 qa-screenshots/
+
+# TypeScript incremental cache
+*.tsbuildinfo
