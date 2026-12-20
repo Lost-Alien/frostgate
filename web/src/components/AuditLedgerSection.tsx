@@ -130,21 +130,26 @@ export function AuditLedgerSection({
             header: "Evaluated (IST)",
             width: 210,
             cell: (rec) => (
-              <Popover
-                size="small"
-                position="top"
-                triggerType="text"
-                content={
-                  <Box variant="small">
-                    <strong>UTC:</strong>{" "}
-                    <span className="fg-mono">{rec.evaluatedAtIso}</span>
-                  </Box>
-                }
+              <span
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
               >
-                <span className="fg-mono tabular-nums" title={rec.evaluatedAtIso}>
-                  {formatIst(rec.evaluatedAtIso)} IST
-                </span>
-              </Popover>
+                <Popover
+                  size="small"
+                  position="top"
+                  triggerType="text"
+                  content={
+                    <Box variant="small">
+                      <strong>UTC:</strong>{" "}
+                      <span className="fg-mono">{rec.evaluatedAtIso}</span>
+                    </Box>
+                  }
+                >
+                  <span className="fg-mono tabular-nums" title={rec.evaluatedAtIso}>
+                    {formatIst(rec.evaluatedAtIso)} IST
+                  </span>
+                </Popover>
+              </span>
             ),
           },
           {

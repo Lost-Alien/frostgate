@@ -98,7 +98,7 @@ export function HelpDrawerContent() {
         <div>
           <Box variant="h4">DynamoDB conditional-write invariant</Box>
           <Box variant="p">
-            <InlineCodeText text="Break-glass leases write with `attribute_not_exists(pk) OR expires_at_epoch < :now`. Concurrent claims" />
+            <InlineCodeText text="Break-glass leases write with `attribute_not_exists(pk) OR expires_at_epoch < :now`. Concurrent claims" />{" "}
             resolve atomically to exactly one <strong>HTTP 200</strong> and one{" "}
             <strong>HTTP 409</strong> (<code>ConditionalCheckFailedException</code>). Because
             DynamoDB TTL deletion can lag asynchronously, checking <code>expires_at_epoch</code>{" "}

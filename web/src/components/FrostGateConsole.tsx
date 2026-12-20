@@ -57,8 +57,9 @@ export function FrostGateConsole() {
   const [auditTable, setAuditTable] = useState("FrostGateTable-prod");
   const [auditLoading, setAuditLoading] = useState(false);
 
-  const [selectedPreset, setSelectedPreset] = useState("pr-1");
+  const [selectedPreset, setSelectedPreset] = useState<string | null>("pr-1");
   const [customUrl, setCustomUrl] = useState("");
+  const [customUrlError, setCustomUrlError] = useState<string | null>(null);
   const [postComment, setPostComment] = useState(false);
   const [evalLoading, setEvalLoading] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
@@ -138,7 +139,9 @@ export function FrostGateConsole() {
           postComment: Boolean(opts.withComment),
         });
         setEvaluation(data);
-        setActiveLease(data.activeLease);
+        if (data.repo.toLowerCase() === DEMO_REPO.toLowerCase()) {
+          setActiveLease(data.activeLease);
+        }
         void refreshAudit();
         if (opts.overrideHeadSha) {
           pushFlash(
@@ -153,11 +156,12 @@ export function FrostGateConsole() {
           );
         }
       } catch (err) {
-        pushFlash(
-          "error",
-          "PR evaluation failed",
-          err instanceof Error ? err.message : "Could not reach FrostGate API on AWS."
-        );
+        const msg =
+          err instanceof Error ? err.message : "Could not reach FrostGate API on AWS.";
+        if (opts.prUrl) {
+          setCustomUrlError(msg);
+        }
+        pushFlash("error", "PR evaluation failed", msg);
       } finally {
         setEvalLoading(false);
       }
@@ -230,6 +234,7 @@ export function FrostGateConsole() {
   };
 
   const handleSelectPreset = (presetId: string) => {
+    setCustomUrlError(null);
     setSelectedPreset(presetId);
     setCustomUrl("");
     const found = PRESET_PRS.find((p) => p.id === presetId);
@@ -244,8 +249,30 @@ export function FrostGateConsole() {
 
   const handleCustomSubmit = () => {
     const trimmed = customUrl.trim();
-    if (!trimmed) return;
-    setSelectedPreset("custom");
+    if (!trimmed) {
+      if (selectedPreset === "pr-1" || selectedPreset === "pr-2" || selectedPreset === "pr-3") {
+        const found = PRESET_PRS.find((p) => p.id === selectedPreset);
+        if (found) {
+          setCustomUrlError(null);
+          void runCheck({
+            repo: DEMO_REPO,
+            prNumber: found.prNumber,
+            withComment: postComment,
+          });
+        }
+      }
+      return;
+    }
+    const prUrlPattern =
+      /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+(\/.*)?$/i;
+    if (!prUrlPattern.test(trimmed)) {
+      setCustomUrlError(
+        "Invalid GitHub PR URL. Expected https://github.com/<owner>/<repo>/pull/<number>."
+      );
+      return;
+    }
+    setCustomUrlError(null);
+    setSelectedPreset(null);
     void runCheck({ prUrl: trimmed, withComment: postComment });
   };
 
@@ -474,9 +501,13 @@ export function FrostGateConsole() {
                 loading={evalLoading}
                 selectedPreset={selectedPreset}
                 customUrl={customUrl}
+                customUrlError={customUrlError}
                 postComment={postComment}
                 onSelectPreset={handleSelectPreset}
-                onCustomUrlChange={setCustomUrl}
+                onCustomUrlChange={(val) => {
+                  setCustomUrl(val);
+                  setCustomUrlError(null);
+                }}
                 onPostCommentChange={setPostComment}
                 onEvaluateCustom={handleCustomSubmit}
                 onSyncLeaseTarget={(ev) => {
@@ -536,7 +567,21 @@ export function FrostGateConsole() {
                 loading={auditLoading}
                 onRefresh={() => void refreshAudit()}
                 onSelectRecord={(rec) => {
+                  setCustomUrlError(null);
                   setEvaluation(rec);
+                  if (
+                    rec.repo.toLowerCase() === DEMO_REPO.toLowerCase() &&
+                    [1, 2, 3].includes(rec.prNumber) &&
+                    rec.breakGlassStatus !== "SHA_MISMATCH"
+                  ) {
+                    setSelectedPreset(`pr-${rec.prNumber}`);
+                    setCustomUrl("");
+                  } else {
+                    setSelectedPreset(null);
+                    if (rec.repo.toLowerCase() !== DEMO_REPO.toLowerCase()) {
+                      setCustomUrl(rec.prUrl);
+                    }
+                  }
                   document
                     .getElementById("pr-gate-evaluator")
                     ?.scrollIntoView({ behavior: "smooth" });

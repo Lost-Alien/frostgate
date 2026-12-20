@@ -5,6 +5,7 @@ import Container from "@cloudscape-design/components/container";
 import Header from "@cloudscape-design/components/header";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import SegmentedControl from "@cloudscape-design/components/segmented-control";
+import FormField from "@cloudscape-design/components/form-field";
 import Input from "@cloudscape-design/components/input";
 import Button from "@cloudscape-design/components/button";
 import Checkbox from "@cloudscape-design/components/checkbox";
@@ -24,8 +25,9 @@ import { InlineCodeText } from "./InlineCodeText";
 interface Props {
   evaluation: EvaluationResult | null;
   loading: boolean;
-  selectedPreset: string;
+  selectedPreset: string | null;
   customUrl: string;
+  customUrlError: string | null;
   postComment: boolean;
   onSelectPreset: (presetId: string) => void;
   onCustomUrlChange: (value: string) => void;
@@ -53,6 +55,7 @@ export function PrGateEvaluator({
   loading,
   selectedPreset,
   customUrl,
+  customUrlError,
   postComment,
   onSelectPreset,
   onCustomUrlChange,
@@ -133,6 +136,7 @@ export function PrGateEvaluator({
             />
 
             <form
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
                 onEvaluateCustom();
@@ -144,13 +148,18 @@ export function PrGateEvaluator({
                   { colspan: { default: 12, s: 3, m: 2 } },
                 ]}
               >
-                <Input
-                    type="url"
+                <FormField stretch errorText={customUrlError ?? undefined}>
+                  <Input
+                    type="text"
+                    inputMode="url"
+                    autoComplete={false}
+                    invalid={Boolean(customUrlError)}
                     value={customUrl}
-                    onChange={({ detail }) => onCustomUrlChange(detail.value)}
+                    onChange={({ detail }) => onCustomUrlChange(detail?.value ?? "")}
                     placeholder="https://github.com/owner/repo/pull/12"
                     ariaLabel="Custom GitHub pull request URL"
                   />
+                </FormField>
                 <Button
                   variant="primary"
                   formAction="submit"
@@ -168,6 +177,12 @@ export function PrGateEvaluator({
             >
               Post updated AST review comment back to GitHub (allowlisted demo repo only)
             </Checkbox>
+
+            {customUrlError ? (
+              <Alert type="error" header="Invalid pull request URL">
+                {customUrlError}
+              </Alert>
+            ) : null}
           </SpaceBetween>
 
           {loading && !evaluation ? (
