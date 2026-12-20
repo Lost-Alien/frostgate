@@ -41,13 +41,35 @@ import {
 } from "./BreakGlassSection";
 import { HolidayRosterSection } from "./HolidayRosterSection";
 import { AuditLedgerSection } from "./AuditLedgerSection";
+import {
+  InteractiveGuidePanel,
+  type GuideMissionId,
+} from "./InteractiveGuidePanel";
+
+const EXTERNAL_SAMPLE_PR_URL = "https://github.com/cedar-policy/cedar/pull/2780";
 
 export function FrostGateConsole() {
   const [mounted, setMounted] = useState(false);
   const [colorMode, setColorMode] = useState<Mode>(Mode.Light);
   const [navigationOpen, setNavigationOpen] = useState(true);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [completedMissions, setCompletedMissions] = useState<
+    Record<GuideMissionId, boolean>
+  >({
+    pr1: false,
+    pr3: false,
+    external: false,
+    breakglass: false,
+    stale_sha: false,
+    race: false,
+    roster_audit: false,
+  });
   const [activeHref, setActiveHref] = useState("#pr-gate-evaluator");
+
+  const markMission = useCallback((id: GuideMissionId) => {
+    setCompletedMissions((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }, []);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLatency, setHealthLatency] = useState<number | null>(null);
@@ -90,10 +112,19 @@ export function FrostGateConsole() {
     applyMode(colorMode);
   }, [colorMode, mounted]);
 
-  // Collapse left nav automatically on small viewports
+  // Collapse left nav automatically on small viewports; support #guide / ?guide=1 deep link
   useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 960) {
-      setNavigationOpen(false);
+    if (typeof window !== "undefined") {
+      if (window.innerWidth < 960) {
+        setNavigationOpen(false);
+      }
+      if (
+        window.location.hash === "#guide" ||
+        window.location.search.includes("guide=1")
+      ) {
+        setGuideOpen(true);
+        setActiveHref("#interactive-guide");
+      }
     }
   }, []);
 
@@ -147,6 +178,17 @@ export function FrostGateConsole() {
           postComment: Boolean(opts.withComment),
         });
         setEvaluation(data);
+        if (opts.overrideHeadSha && data.breakGlassStatus === "SHA_MISMATCH") {
+          markMission("stale_sha");
+        } else if (data.repo.toLowerCase() !== DEMO_REPO.toLowerCase()) {
+          markMission("external");
+        } else if (data.prNumber === 1) {
+          markMission("pr1");
+        } else if (data.prNumber === 3) {
+          markMission("pr3");
+        } else if (data.prNumber === 2 && data.breakGlassStatus === "VALID_ACTIVE") {
+          markMission("breakglass");
+        }
         if (data.repo.toLowerCase() === DEMO_REPO.toLowerCase()) {
           setActiveLease(data.activeLease);
         }
@@ -174,7 +216,7 @@ export function FrostGateConsole() {
         setEvalLoading(false);
       }
     },
-    [pushFlash, refreshAudit]
+    [markMission, pushFlash, refreshAudit]
   );
 
   useEffect(() => {
@@ -409,8 +451,72 @@ export function FrostGateConsole() {
     []
   );
 
+  const handleToggleGuide = useCallback(() => {
+    setGuideOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setActiveHref("#interactive-guide");
+        requestAnimationFrame(() => {
+          document
+            .getElementById("interactive-guide")
+            ?.scrollIntoView({ behavior: "smooth" });
+        });
+      }
+      return next;
+    });
+  }, []);
+
+  const handleOpenGuideFromHelp = useCallback(() => {
+    setGuideOpen(true);
+    setToolsOpen(false);
+    setActiveHref("#interactive-guide");
+    requestAnimationFrame(() => {
+      document
+        .getElementById("interactive-guide")
+        ?.scrollIntoView({ behavior: "smooth" });
+    });
+  }, []);
+
+  const handleStartBreakGlassTour = useCallback(() => {
+    setCustomUrlError(null);
+    setSelectedPreset("pr-2");
+    syncCustomUrl("");
+    setLeaseTargetPr(DEFAULT_PR2_NUMBER);
+    setLeaseTargetSha(DEFAULT_PR2_SHA);
+    void runCheck({ repo: DEMO_REPO, prNumber: DEFAULT_PR2_NUMBER });
+    setActiveHref("#break-glass-leases");
+    document
+      .getElementById("break-glass-leases")
+      ?.scrollIntoView({ behavior: "smooth" });
+  }, [runCheck, syncCustomUrl]);
+
+  const handleRunOrJumpStaleSha = useCallback(() => {
+    if (activeLease) {
+      handleSimulateStaleSha(activeLease.prNumber, activeLease.headSha);
+      document
+        .getElementById("pr-gate-evaluator")
+        ?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      pushFlash(
+        "info",
+        "Acquire a break-glass lease first",
+        "Click Acquire atomic break-glass lease for PR #2 below, then click Simulate stale SHA (post-override push)."
+      );
+      setActiveHref("#break-glass-leases");
+      document
+        .getElementById("break-glass-leases")
+        ?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [activeLease, pushFlash]);
+
   const sideNavItems = useMemo<SideNavigationProps.Item[]>(
     () => [
+      {
+        type: "link",
+        text: "Interactive Guide & Tour",
+        href: "#interactive-guide",
+      },
+      { type: "divider" },
       {
         type: "link",
         text: "PR Gate Evaluator",
@@ -481,7 +587,7 @@ export function FrostGateConsole() {
         onNavigationChange={({ detail }) => setNavigationOpen(detail.open)}
         toolsOpen={toolsOpen}
         onToolsChange={({ detail }) => setToolsOpen(detail.open)}
-        tools={<HelpDrawerContent />}
+        tools={<HelpDrawerContent onOpenGuide={handleOpenGuideFromHelp} />}
         breadcrumbs={
           <BreadcrumbGroup
             items={breadcrumbItems}
@@ -503,6 +609,15 @@ export function FrostGateConsole() {
               e.preventDefault();
               const href = e.detail.href;
               setActiveHref(href);
+              if (href === "#interactive-guide") {
+                setGuideOpen(true);
+                requestAnimationFrame(() => {
+                  document
+                    .getElementById("interactive-guide")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                });
+                return;
+              }
               const id = href.replace(/^#/, "");
               document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
             }}
@@ -522,6 +637,13 @@ export function FrostGateConsole() {
                 }
                 actions={
                   <SpaceBetween direction="horizontal" size="xs">
+                    <Button
+                      variant="primary"
+                      iconName="status-info"
+                      onClick={handleToggleGuide}
+                    >
+                      {guideOpen ? "Hide Guide" : "Interactive Guide"}
+                    </Button>
                     <Button
                       loading={resettingGlobal}
                       onClick={() => void handleGlobalReset()}
@@ -543,6 +665,51 @@ export function FrostGateConsole() {
             }
           >
             <SpaceBetween size="l">
+              {guideOpen && (
+                <InteractiveGuidePanel
+                  completed={completedMissions}
+                  activeLeaseActive={Boolean(activeLease)}
+                  evalLoading={evalLoading}
+                  onClose={() => setGuideOpen(false)}
+                  onRunPr1={() => {
+                    handleSelectPreset("pr-1");
+                    document
+                      .getElementById("pr-gate-evaluator")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  onRunPr3={() => {
+                    handleSelectPreset("pr-3");
+                    document
+                      .getElementById("pr-gate-evaluator")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  onRunExternalPr={() => {
+                    setCustomUrlError(null);
+                    setSelectedPreset(null);
+                    syncCustomUrl(EXTERNAL_SAMPLE_PR_URL);
+                    void runCheck({ prUrl: EXTERNAL_SAMPLE_PR_URL, withComment: false });
+                    document
+                      .getElementById("pr-gate-evaluator")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  onStartBreakGlass={handleStartBreakGlassTour}
+                  onRunOrJumpStaleSha={handleRunOrJumpStaleSha}
+                  onJumpRaceTest={() => {
+                    setActiveHref("#concurrent-lock-verifier");
+                    document
+                      .getElementById("concurrent-lock-verifier")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  onJumpRosterAndAudit={() => {
+                    setActiveHref("#holiday-freeze-roster");
+                    document
+                      .getElementById("holiday-freeze-roster")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  onResetDefaults={() => void handleGlobalReset()}
+                />
+              )}
+
               <PrGateEvaluator
                 evaluation={evaluation}
                 loading={evalLoading}
@@ -575,8 +742,12 @@ export function FrostGateConsole() {
                 }}
                 onLeaseChanged={(lease, msg) => {
                   setActiveLease(lease);
+                  if (lease) {
+                    markMission("breakglass");
+                  }
                   pushFlash(lease ? "warning" : "success", msg);
                 }}
+                onRaceCompleted={() => markMission("race")}
                 onReevaluateTarget={(prNum) => {
                   setSelectedPreset(`pr-${prNum}`);
                   void runCheck({ repo: DEMO_REPO, prNumber: prNum });
@@ -588,6 +759,7 @@ export function FrostGateConsole() {
                 config={config}
                 onConfigSaved={(updated) => {
                   setConfig(updated);
+                  markMission("roster_audit");
                   pushFlash(
                     "success",
                     "Freeze configuration saved to DynamoDB",
@@ -612,6 +784,7 @@ export function FrostGateConsole() {
                 loading={auditLoading}
                 onRefresh={() => void refreshAudit()}
                 onSelectRecord={(rec) => {
+                  markMission("roster_audit");
                   setCustomUrlError(null);
                   setEvaluation(rec);
                   if (

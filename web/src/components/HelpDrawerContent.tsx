@@ -5,10 +5,15 @@ import HelpPanel from "@cloudscape-design/components/help-panel";
 import Box from "@cloudscape-design/components/box";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Link from "@cloudscape-design/components/link";
+import Button from "@cloudscape-design/components/button";
 import { DEMO_REPO } from "@/lib/api";
 import { InlineCodeText } from "./InlineCodeText";
 
-export function HelpDrawerContent() {
+interface Props {
+  onOpenGuide?: () => void;
+}
+
+export function HelpDrawerContent({ onOpenGuide }: Props) {
   return (
     <HelpPanel
       header={<h2>FrostGate Reference</h2>}
@@ -33,6 +38,12 @@ export function HelpDrawerContent() {
       }
     >
       <SpaceBetween size="m">
+        {onOpenGuide && (
+          <Button variant="primary" onClick={onOpenGuide}>
+            Open Interactive Guide &amp; Tour
+          </Button>
+        )}
+
         <Box variant="p">
           FrostGate evaluates real GitHub pull requests against a December Holiday Code Freeze
           using deterministic syntax-tree parsers, AWS Cedar policy-as-code, and atomic DynamoDB

@@ -37,6 +37,7 @@ interface Props {
   onLeaseChanged: (lease: BreakGlassLease | null, message: string) => void;
   onReevaluateTarget: (prNumber: number) => void;
   onSimulateStaleSha: (prNumber: number, currentSha: string) => void;
+  onRaceCompleted?: (result: RaceTestResult) => void;
 }
 
 function formatTimer(sec: number): string {
@@ -56,6 +57,7 @@ export function BreakGlassSection({
   onLeaseChanged,
   onReevaluateTarget,
   onSimulateStaleSha,
+  onRaceCompleted,
 }: Props) {
   const [holder, setHolder] = useState("rohan-oncall");
   const [approver, setApprover] = useState("ananya-billing-lead");
@@ -147,6 +149,7 @@ export function BreakGlassSection({
         headSha: sha,
       });
       setRaceResult(data);
+      onRaceCompleted?.(data);
     } catch (err) {
       setRaceError(err instanceof Error ? err.message : "Concurrent race test failed.");
     } finally {
