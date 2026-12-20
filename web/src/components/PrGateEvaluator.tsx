@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Container from "@cloudscape-design/components/container";
 import Header from "@cloudscape-design/components/header";
 import SpaceBetween from "@cloudscape-design/components/space-between";
@@ -26,13 +26,14 @@ interface Props {
   evaluation: EvaluationResult | null;
   loading: boolean;
   selectedPreset: string | null;
-  customUrl: string;
+  syncedCustomUrl: string;
+  syncedCustomUrlVersion: number;
   customUrlError: string | null;
   postComment: boolean;
   onSelectPreset: (presetId: string) => void;
-  onCustomUrlChange: (value: string) => void;
+  onClearCustomUrlError: () => void;
   onPostCommentChange: (checked: boolean) => void;
-  onEvaluateCustom: () => void;
+  onEvaluateCustom: (rawUrl: string) => void;
   onSyncLeaseTarget: (ev: EvaluationResult) => void;
   onOpenHelp: () => void;
 }
@@ -54,17 +55,23 @@ export function PrGateEvaluator({
   evaluation,
   loading,
   selectedPreset,
-  customUrl,
+  syncedCustomUrl,
+  syncedCustomUrlVersion,
   customUrlError,
   postComment,
   onSelectPreset,
-  onCustomUrlChange,
+  onClearCustomUrlError,
   onPostCommentChange,
   onEvaluateCustom,
   onSyncLeaseTarget,
   onOpenHelp,
 }: Props) {
   const [activeTabId, setActiveTabId] = useState("findings");
+  const [draftUrl, setDraftUrl] = useState(syncedCustomUrl);
+
+  useEffect(() => {
+    setDraftUrl(syncedCustomUrl);
+  }, [syncedCustomUrl, syncedCustomUrlVersion]);
 
   const isAllow = evaluation?.decision === "ALLOW";
   const isBreakGlass = isAllow && evaluation?.breakGlassStatus === "VALID_ACTIVE";
@@ -139,7 +146,7 @@ export function PrGateEvaluator({
               noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                onEvaluateCustom();
+                onEvaluateCustom(draftUrl);
               }}
             >
               <Grid
@@ -154,8 +161,11 @@ export function PrGateEvaluator({
                     inputMode="url"
                     autoComplete={false}
                     invalid={Boolean(customUrlError)}
-                    value={customUrl}
-                    onChange={({ detail }) => onCustomUrlChange(detail?.value ?? "")}
+                    value={draftUrl}
+                    onChange={({ detail }) => {
+                      setDraftUrl(detail?.value ?? "");
+                      if (customUrlError) onClearCustomUrlError();
+                    }}
                     placeholder="https://github.com/owner/repo/pull/12"
                     ariaLabel="Custom GitHub pull request URL"
                   />

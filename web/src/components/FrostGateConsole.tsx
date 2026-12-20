@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import "@cloudscape-design/global-styles/index.css";
 import { applyMode, Mode, setThemeClass, Theme } from "@cloudscape-design/global-styles";
 import { I18nProvider } from "@cloudscape-design/components/i18n";
 import enMessages from "@cloudscape-design/components/i18n/messages/all.en";
-import TopNavigation from "@cloudscape-design/components/top-navigation";
+import TopNavigation, { type TopNavigationProps } from "@cloudscape-design/components/top-navigation";
 import AppLayout from "@cloudscape-design/components/app-layout";
-import SideNavigation from "@cloudscape-design/components/side-navigation";
-import BreadcrumbGroup from "@cloudscape-design/components/breadcrumb-group";
+import SideNavigation, { type SideNavigationProps } from "@cloudscape-design/components/side-navigation";
+import BreadcrumbGroup, { type BreadcrumbGroupProps } from "@cloudscape-design/components/breadcrumb-group";
 import Flashbar, { type FlashbarProps } from "@cloudscape-design/components/flashbar";
 import ContentLayout from "@cloudscape-design/components/content-layout";
 import Header from "@cloudscape-design/components/header";
@@ -58,11 +58,19 @@ export function FrostGateConsole() {
   const [auditLoading, setAuditLoading] = useState(false);
 
   const [selectedPreset, setSelectedPreset] = useState<string | null>("pr-1");
-  const [customUrl, setCustomUrl] = useState("");
+  const [customUrlSync, setCustomUrlSync] = useState({ value: "", version: 0 });
   const [customUrlError, setCustomUrlError] = useState<string | null>(null);
   const [postComment, setPostComment] = useState(false);
   const [evalLoading, setEvalLoading] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
+
+  const syncCustomUrl = useCallback((value: string) => {
+    setCustomUrlSync((prev) => ({ value, version: prev.version + 1 }));
+  }, []);
+
+  const clearCustomUrlError = useCallback(() => {
+    setCustomUrlError(null);
+  }, []);
 
   const [leaseTargetPr, setLeaseTargetPr] = useState<number>(DEFAULT_PR2_NUMBER);
   const [leaseTargetSha, setLeaseTargetSha] = useState<string>(DEFAULT_PR2_SHA);
@@ -233,48 +241,54 @@ export function FrostGateConsole() {
     }
   };
 
-  const handleSelectPreset = (presetId: string) => {
-    setCustomUrlError(null);
-    setSelectedPreset(presetId);
-    setCustomUrl("");
-    const found = PRESET_PRS.find((p) => p.id === presetId);
-    if (found) {
-      void runCheck({
-        repo: DEMO_REPO,
-        prNumber: found.prNumber,
-        withComment: postComment,
-      });
-    }
-  };
-
-  const handleCustomSubmit = () => {
-    const trimmed = customUrl.trim();
-    if (!trimmed) {
-      if (selectedPreset === "pr-1" || selectedPreset === "pr-2" || selectedPreset === "pr-3") {
-        const found = PRESET_PRS.find((p) => p.id === selectedPreset);
-        if (found) {
-          setCustomUrlError(null);
-          void runCheck({
-            repo: DEMO_REPO,
-            prNumber: found.prNumber,
-            withComment: postComment,
-          });
-        }
+  const handleSelectPreset = useCallback(
+    (presetId: string) => {
+      setCustomUrlError(null);
+      setSelectedPreset(presetId);
+      syncCustomUrl("");
+      const found = PRESET_PRS.find((p) => p.id === presetId);
+      if (found) {
+        void runCheck({
+          repo: DEMO_REPO,
+          prNumber: found.prNumber,
+          withComment: postComment,
+        });
       }
-      return;
-    }
-    const prUrlPattern =
-      /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+(\/.*)?$/i;
-    if (!prUrlPattern.test(trimmed)) {
-      setCustomUrlError(
-        "Invalid GitHub PR URL. Expected https://github.com/<owner>/<repo>/pull/<number>."
-      );
-      return;
-    }
-    setCustomUrlError(null);
-    setSelectedPreset(null);
-    void runCheck({ prUrl: trimmed, withComment: postComment });
-  };
+    },
+    [postComment, runCheck, syncCustomUrl]
+  );
+
+  const handleCustomSubmit = useCallback(
+    (rawUrl: string) => {
+      const trimmed = rawUrl.trim();
+      if (!trimmed) {
+        if (selectedPreset === "pr-1" || selectedPreset === "pr-2" || selectedPreset === "pr-3") {
+          const found = PRESET_PRS.find((p) => p.id === selectedPreset);
+          if (found) {
+            setCustomUrlError(null);
+            void runCheck({
+              repo: DEMO_REPO,
+              prNumber: found.prNumber,
+              withComment: postComment,
+            });
+          }
+        }
+        return;
+      }
+      const prUrlPattern =
+        /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+(\/.*)?$/i;
+      if (!prUrlPattern.test(trimmed)) {
+        setCustomUrlError(
+          "Invalid GitHub PR URL. Expected https://github.com/<owner>/<repo>/pull/<number>."
+        );
+        return;
+      }
+      setCustomUrlError(null);
+      setSelectedPreset(null);
+      void runCheck({ prUrl: trimmed, withComment: postComment });
+    },
+    [postComment, runCheck, selectedPreset]
+  );
 
   const handleSimulateStaleSha = (prNumber: number, currentSha: string) => {
     const mutated = currentSha.toLowerCase().startsWith("dead")
@@ -292,28 +306,164 @@ export function FrostGateConsole() {
   const onCallCount =
     config?.roster.filter((m) => m.status === "ON_CALL").length ?? 1;
 
-  const freezeBanner: FlashbarProps.MessageDefinition = config?.freezeActive !== false
-    ? {
-        id: "freeze-status-banner",
-        type: "info",
-        header: `Winter Code Freeze active: ${config?.windowLabel || "Dec 18 - Jan 2"}`,
-        content: `${protectedCount} primary service ${protectedCount === 1 ? "owner is" : "owners are"} on winter leave and protected from unplanned 3 AM pages; ${onCallCount} skeleton ${onCallCount === 1 ? "engineer is" : "engineers are"} on call.`,
-        dismissible: false,
-      }
-    : {
-        id: "freeze-status-banner",
-        type: "warning",
-        header: "Winter Code Freeze is currently paused",
-        content:
-          "AWS Cedar allows pull requests through allow-outside-freeze. Toggle Freeze active below or click Reset defaults to re-enable.",
-        dismissible: false,
-      };
+  const freezeBanner = useMemo<FlashbarProps.MessageDefinition>(
+    () =>
+      config?.freezeActive !== false
+        ? {
+            id: "freeze-status-banner",
+            type: "info",
+            header: `Winter Code Freeze active: ${config?.windowLabel || "Dec 18 - Jan 2"}`,
+            content: `${protectedCount} primary service ${protectedCount === 1 ? "owner is" : "owners are"} on winter leave and protected from unplanned 3 AM pages; ${onCallCount} skeleton ${onCallCount === 1 ? "engineer is" : "engineers are"} on call.`,
+            dismissible: false,
+          }
+        : {
+            id: "freeze-status-banner",
+            type: "warning",
+            header: "Winter Code Freeze is currently paused",
+            content:
+              "AWS Cedar allows pull requests through allow-outside-freeze. Toggle Freeze active below or click Reset defaults to re-enable.",
+            dismissible: false,
+          },
+    [config?.freezeActive, config?.windowLabel, protectedCount, onCallCount]
+  );
+
+  const flashbarItems = useMemo<FlashbarProps.MessageDefinition[]>(
+    () => [freezeBanner, ...notifications],
+    [freezeBanner, notifications]
+  );
 
   const liveBadgeText = health
     ? `Live · ${health.storeMode === "dynamodb" ? "DynamoDB" : "Memory"}${
         healthLatency !== null ? ` (${healthLatency}ms)` : ""
       }`
     : "Connecting...";
+
+  const hasHealth = Boolean(health);
+
+  const handleHealthClick = useCallback(() => {
+    void fetchHealth().then((res) => {
+      setHealth(res.data);
+      setHealthLatency(res.latencyMs);
+      pushFlash(
+        "success",
+        `Health OK (${res.latencyMs}ms)`,
+        `Region ${res.data.region} · Table ${res.data.tableName}`
+      );
+    });
+  }, [pushFlash]);
+
+  const handleToggleColorMode = useCallback(() => {
+    setColorMode((prev) => (prev === Mode.Light ? Mode.Dark : Mode.Light));
+  }, []);
+
+  const topNavIdentity = useMemo<TopNavigationProps.Identity>(
+    () => ({
+      href: "#pr-gate-evaluator",
+      title: "FrostGate",
+      logo: {
+        src: "/frostgate-icon.svg",
+        alt: "FrostGate shield icon",
+      },
+    }),
+    []
+  );
+
+  const topNavUtilities = useMemo<TopNavigationProps.Utility[]>(
+    () => [
+      {
+        type: "button",
+        text: "ap-south-1 (Mumbai)",
+        iconName: "globe",
+        disableUtilityCollapse: true,
+        ariaLabel: "Deployed AWS region: Asia Pacific (Mumbai) ap-south-1",
+      },
+      {
+        type: "button",
+        text: liveBadgeText,
+        iconName: hasHealth ? "status-positive" : "status-in-progress",
+        onClick: handleHealthClick,
+      },
+      {
+        type: "button",
+        text: colorMode === Mode.Light ? "Dark mode" : "Light mode",
+        iconName: "settings",
+        onClick: handleToggleColorMode,
+      },
+      {
+        type: "button",
+        text: "GitHub",
+        href: "https://github.com/Lost-Alien/frostgate",
+        external: true,
+        externalIconAriaLabel: "Lost-Alien/frostgate opens in a new tab",
+      },
+    ],
+    [liveBadgeText, hasHealth, colorMode, handleHealthClick, handleToggleColorMode]
+  );
+
+  const breadcrumbItems = useMemo<BreadcrumbGroupProps.Item[]>(
+    () => [
+      { text: "FrostGate", href: "#pr-gate-evaluator" },
+      { text: "ap-south-1", href: "#pr-gate-evaluator" },
+      { text: "Holiday Freeze Gatekeeper", href: "#pr-gate-evaluator" },
+    ],
+    []
+  );
+
+  const sideNavItems = useMemo<SideNavigationProps.Item[]>(
+    () => [
+      {
+        type: "link",
+        text: "PR Gate Evaluator",
+        href: "#pr-gate-evaluator",
+      },
+      {
+        type: "link",
+        text: "Break-Glass Leases",
+        href: "#break-glass-leases",
+      },
+      {
+        type: "link",
+        text: "Concurrent Lock Verifier",
+        href: "#concurrent-lock-verifier",
+      },
+      {
+        type: "link",
+        text: "Holiday Freeze & Roster",
+        href: "#holiday-freeze-roster",
+      },
+      {
+        type: "link",
+        text: "Append-Only Audit Ledger",
+        href: "#audit-ledger",
+      },
+      { type: "divider" },
+      {
+        type: "section-group",
+        title: "Live Demo PRs",
+        items: [
+          {
+            type: "link",
+            text: "PR #1 Critical block (100)",
+            href: `https://github.com/${DEMO_REPO}/pull/1`,
+            external: true,
+          },
+          {
+            type: "link",
+            text: "PR #2 Break-glass (45)",
+            href: `https://github.com/${DEMO_REPO}/pull/2`,
+            external: true,
+          },
+          {
+            type: "link",
+            text: "PR #3 Safe copy (0)",
+            href: `https://github.com/${DEMO_REPO}/pull/3`,
+            external: true,
+          },
+        ],
+      },
+    ],
+    []
+  );
 
   if (!mounted) {
     return null;
@@ -322,55 +472,7 @@ export function FrostGateConsole() {
   return (
     <I18nProvider locale="en" messages={[enMessages]}>
       <div id="fg-top-nav">
-        <TopNavigation
-          identity={{
-            href: "#pr-gate-evaluator",
-            title: "FrostGate",
-            logo: {
-              src: "/frostgate-icon.svg",
-              alt: "FrostGate shield icon",
-            },
-          }}
-          utilities={[
-            {
-              type: "button",
-              text: "ap-south-1 (Mumbai)",
-              iconName: "globe",
-              disableUtilityCollapse: true,
-              ariaLabel: "Deployed AWS region: Asia Pacific (Mumbai) ap-south-1",
-            },
-            {
-              type: "button",
-              text: liveBadgeText,
-              iconName: health ? "status-positive" : "status-in-progress",
-              onClick: () => {
-                void fetchHealth().then((res) => {
-                  setHealth(res.data);
-                  setHealthLatency(res.latencyMs);
-                  pushFlash(
-                    "success",
-                    `Health OK (${res.latencyMs}ms)`,
-                    `Region ${res.data.region} · Table ${res.data.tableName}`
-                  );
-                });
-              },
-            },
-            {
-              type: "button",
-              text: colorMode === Mode.Light ? "Dark mode" : "Light mode",
-              iconName: "settings",
-              onClick: () =>
-                setColorMode((prev) => (prev === Mode.Light ? Mode.Dark : Mode.Light)),
-            },
-            {
-              type: "button",
-              text: "GitHub",
-              href: "https://github.com/Lost-Alien/frostgate",
-              external: true,
-              externalIconAriaLabel: "Lost-Alien/frostgate opens in a new tab",
-            },
-          ]}
-        />
+        <TopNavigation identity={topNavIdentity} utilities={topNavUtilities} />
       </div>
 
       <AppLayout
@@ -382,11 +484,7 @@ export function FrostGateConsole() {
         tools={<HelpDrawerContent />}
         breadcrumbs={
           <BreadcrumbGroup
-            items={[
-              { text: "FrostGate", href: "#pr-gate-evaluator" },
-              { text: "ap-south-1", href: "#pr-gate-evaluator" },
-              { text: "Holiday Freeze Gatekeeper", href: "#pr-gate-evaluator" },
-            ]}
+            items={breadcrumbItems}
             onFollow={(e) => {
               e.preventDefault();
               document
@@ -395,7 +493,7 @@ export function FrostGateConsole() {
             }}
           />
         }
-        notifications={<Flashbar items={[freezeBanner, ...notifications]} />}
+        notifications={<Flashbar items={flashbarItems} />}
         navigation={
           <SideNavigation
             activeHref={activeHref}
@@ -408,58 +506,7 @@ export function FrostGateConsole() {
               const id = href.replace(/^#/, "");
               document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
             }}
-            items={[
-              {
-                type: "link",
-                text: "PR Gate Evaluator",
-                href: "#pr-gate-evaluator",
-              },
-              {
-                type: "link",
-                text: "Break-Glass Leases",
-                href: "#break-glass-leases",
-              },
-              {
-                type: "link",
-                text: "Concurrent Lock Verifier",
-                href: "#concurrent-lock-verifier",
-              },
-              {
-                type: "link",
-                text: "Holiday Freeze & Roster",
-                href: "#holiday-freeze-roster",
-              },
-              {
-                type: "link",
-                text: "Append-Only Audit Ledger",
-                href: "#audit-ledger",
-              },
-              { type: "divider" },
-              {
-                type: "section-group",
-                title: "Live Demo PRs",
-                items: [
-                  {
-                    type: "link",
-                    text: "PR #1 Critical block (100)",
-                    href: `https://github.com/${DEMO_REPO}/pull/1`,
-                    external: true,
-                  },
-                  {
-                    type: "link",
-                    text: "PR #2 Break-glass (45)",
-                    href: `https://github.com/${DEMO_REPO}/pull/2`,
-                    external: true,
-                  },
-                  {
-                    type: "link",
-                    text: "PR #3 Safe copy (0)",
-                    href: `https://github.com/${DEMO_REPO}/pull/3`,
-                    external: true,
-                  },
-                ],
-              },
-            ]}
+            items={sideNavItems}
           />
         }
         content={
@@ -500,14 +547,12 @@ export function FrostGateConsole() {
                 evaluation={evaluation}
                 loading={evalLoading}
                 selectedPreset={selectedPreset}
-                customUrl={customUrl}
+                syncedCustomUrl={customUrlSync.value}
+                syncedCustomUrlVersion={customUrlSync.version}
                 customUrlError={customUrlError}
                 postComment={postComment}
                 onSelectPreset={handleSelectPreset}
-                onCustomUrlChange={(val) => {
-                  setCustomUrl(val);
-                  setCustomUrlError(null);
-                }}
+                onClearCustomUrlError={clearCustomUrlError}
                 onPostCommentChange={setPostComment}
                 onEvaluateCustom={handleCustomSubmit}
                 onSyncLeaseTarget={(ev) => {
@@ -575,11 +620,11 @@ export function FrostGateConsole() {
                     rec.breakGlassStatus !== "SHA_MISMATCH"
                   ) {
                     setSelectedPreset(`pr-${rec.prNumber}`);
-                    setCustomUrl("");
+                    syncCustomUrl("");
                   } else {
                     setSelectedPreset(null);
                     if (rec.repo.toLowerCase() !== DEMO_REPO.toLowerCase()) {
-                      setCustomUrl(rec.prUrl);
+                      syncCustomUrl(rec.prUrl);
                     }
                   }
                   document
