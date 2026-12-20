@@ -8,7 +8,7 @@ Existing GitHub controls fall short during a freeze:
 - Branch protection is all-or-nothing: either it blocks genuine SEV-1 outage fixes, or an admin clicks bypass with no atomic lock, no commit-SHA binding, and no automatic re-lock.
 
 ## What I Built: FrostGate
-**FrostGate** is a Holiday Code-Freeze Blast-Radius & Break-Glass Gatekeeper running live on AWS `ap-south-1` (Mumbai). It protects engineers on winter leave by analyzing real GitHub pull requests deterministically, enforcing formal policy-as-code with **AWS Cedar**, and issuing single-use, auto-expiring emergency overrides with **Amazon DynamoDB conditional writes + TTL**.
+**FrostGate** is a Holiday Code-Freeze Blast-Radius & Break-Glass Gatekeeper running live on AWS `ap-south-1` (Mumbai). It protects engineers on winter leave by analyzing real GitHub pull requests deterministically, enforcing formal policy-as-code with **AWS Cedar**, and issuing time-boxed, SHA-pinned, auto-expiring emergency mutex leases with **Amazon DynamoDB conditional writes + TTL**.
 
 ### Key Capabilities
 1. **Genuine AST Blast-Radius Engine (zero regex pretense):**
@@ -39,7 +39,8 @@ All infrastructure is defined in CloudFormation (`infra/template.yaml`, `infra/f
 - **Amazon SNS (`frostgate-holiday-alerts-prod`)** — escalation notifications on emergency overrides and critical blocks.
 - **Amazon CloudWatch Logs** — structured JSON evaluation, conflict, and security logs (`/aws/lambda/frostgate-api-prod`).
 - **AWS Amplify Hosting (HTTPS)** — hosts the Next.js Command Center static export.
-- **AWS Cedar (open-source)** — policy-as-code authorization engine compiled to WASM inside Lambda.
+- **AWS Cedar (open-source, Apache-2.0)** — policy-as-code authorization engine compiled to WASM inside Lambda.
+- **AWS Cloudscape Design System (open-source, Apache-2.0)** — console UI component library powering the Command Center with Light/Dark modes and accessible data tables.
 
 ## Live Demo Links
 - **FrostGate Command Center (AWS Amplify HTTPS):** https://prod.d1pikkhj3l5tce.amplifyapp.com
@@ -50,5 +51,17 @@ All infrastructure is defined in CloudFormation (`infra/template.yaml`, `infra/f
   - PR #2 (SEV-1 hotfix — Break-Glass candidate): `https://github.com/Lost-Alien/frostgate-holiday-shop/pull/2`
   - PR #3 (Allowed — low-risk copy edit): `https://github.com/Lost-Alien/frostgate-holiday-shop/pull/3`
 
+## Open-Source Credits & Licenses (Rule 03)
+
+| Package / Project | Role | License |
+| --- | --- | --- |
+| **AWS Cedar** (`@cedar-policy/cedar-wasm`) | Policy-as-code authorization engine compiled to WASM inside Lambda | Apache-2.0 |
+| **AWS Cloudscape Design System** (`@cloudscape-design/components`, `@cloudscape-design/global-styles`, `@cloudscape-design/design-tokens`) | Console UI components, Light/Dark modes, and accessibility primitives | Apache-2.0 |
+| **`typescript`** | Compiler API AST parser for `.ts`, `.tsx`, `.js`, and `.jsx` diffs | Apache-2.0 |
+| **`@lezer/python`** | Concrete syntax tree parser for Python diffs | MIT |
+| **`node-sql-parser`** | SQL AST parser detecting DDL drops, unguarded writes, and non-concurrent indexes | Apache-2.0 |
+| **`yaml`** | AST document parser for CI workflow and IaC YAML files | ISC |
+| **`Next.js`** | React framework powering the static-exported Command Center (`output: "export"`) | MIT |
+
 ## AI Coding Tools Disclosure (Rule 03)
-Built solo by **Dev Kumar Sharma** (`Lost-Alien`) with assistance from **Google Antigravity (Gemini)** for scaffolding, TypeScript/Next.js implementation, CloudFormation IaC authoring, test generation, and debugging. All architecture decisions, AWS deployments, live GitHub PR verification, and visual QA checks were executed and verified directly during the event window (December 20, 2026).
+Built solo by **Dev Kumar Sharma** (`Lost-Alien`) with assistance from **Google Antigravity (Gemini)** and **Gemini** for scaffolding, TypeScript/Next.js implementation, CloudFormation IaC authoring, test generation, debugging, and architecture review. All architecture decisions, AWS deployments, live GitHub PR verification, and visual QA checks were executed and verified directly during the event window (December 20, 2026).

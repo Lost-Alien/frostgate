@@ -2,7 +2,7 @@
 
 **Holiday Code-Freeze Blast-Radius & Break-Glass Gatekeeper**, running live on **AWS `ap-south-1` (Mumbai)**.
 
-Every December, peak traffic hits engineering teams right as most primary owners take winter leave. FrostGate inspects real GitHub pull requests using genuine AST parsers, enforces holiday freeze rules with **AWS Cedar**, and manages single-use emergency overrides using **Amazon DynamoDB conditional writes + TTL**.
+Every December, peak traffic hits engineering teams right as most primary owners take winter leave. FrostGate inspects real GitHub pull requests using genuine AST parsers, enforces holiday freeze rules with **AWS Cedar**, and manages time-boxed, SHA-pinned emergency mutex leases using **Amazon DynamoDB conditional writes + TTL**.
 
 > Built by **Dev Kumar Sharma** ([`Lost-Alien`](https://github.com/Lost-Alien)) for **WeMakeDevs × AWS Winter Hacks (Dec 2026)**.
 
@@ -29,7 +29,7 @@ Every December, peak traffic hits engineering teams right as most primary owners
 | Holiday OOO owner awareness | No | Yes (`+20` risk when >= 50% of path owners are on winter leave) |
 | Syntax-tree blast-radius analysis | Path-matching only | Real TS, Python, SQL, and IAM/IaC AST parsers |
 | Transparent risk formula | None | Itemized `+points` per finding capped at `100` |
-| Emergency override mutex | Admin bypass with no lock | Single-use DynamoDB conditional lock (`200` vs `409`) |
+| Emergency override mutex | Admin bypass with no lock | Time-boxed, SHA-pinned DynamoDB mutex lease (`200` vs `409`) |
 | Commit-SHA override binding | Manual | Cedar rejects stale leases if a new commit is pushed |
 | Automatic post-incident re-lock | Manual (often forgotten) | DynamoDB TTL (`ttl_epoch`) auto-expires the lease |
 | Escalation & immutable audit trail | Fragmented | Amazon SNS + append-only DynamoDB ledger + CloudWatch JSON |
@@ -41,7 +41,7 @@ Every December, peak traffic hits engineering teams right as most primary owners
 ```mermaid
 flowchart LR
     GH["GitHub PR / Webhook<br/>(HMAC-SHA256 verified)"] --> APIGW["Amazon API Gateway<br/>HTTP API v2 (ap-south-1)"]
-    UI["Next.js Command Center<br/>(AWS Amplify Hosting, HTTPS)"] --> APIGW
+    UI["Next.js Command Center<br/>(AWS Cloudscape Design System, Amplify HTTPS)"] --> APIGW
     APIGW --> L["AWS Lambda (Node.js 22)<br/>Least-privilege IAM"]
     L --> AST["Deterministic AST Engine<br/>TypeScript · SQL · Python · IAM/HCL"]
     AST --> CEDAR["AWS Cedar WASM<br/>holiday_freeze.cedar"]
@@ -86,7 +86,7 @@ flowchart LR
 │   ├── src/lambda.ts                   # AWS Lambda HTTP API v2 entrypoint
 │   ├── build-lambda.mjs                # esbuild bundler + Cedar WASM asset packager
 │   └── tests/                          # Vitest suites (AST false-positives, Cedar, concurrency, HMAC)
-├── web/                                # Next.js 15 App Router Command Center (static export)
+├── web/                                # Next.js 15 Command Center on AWS Cloudscape (static export)
 └── infra/
     ├── template.yaml                   # Backend CloudFormation IaC (API GW, Lambda, DynamoDB, SNS, IAM)
     ├── frontend-template.yaml          # AWS Amplify Hosting CloudFormation stack (HTTPS)
@@ -134,9 +134,25 @@ npm run build
 
 ---
 
+## Open-Source Credits & Licenses
+
+Per WeMakeDevs × AWS Winter Hacks Rule 03, FrostGate builds on the following open-source libraries under their respective licenses:
+
+| Package / Project | Role | License |
+| --- | --- | --- |
+| **AWS Cedar** (`@cedar-policy/cedar-wasm`) | Policy-as-code authorization engine compiled to WASM inside Lambda | Apache-2.0 |
+| **AWS Cloudscape Design System** (`@cloudscape-design/components`, `@cloudscape-design/global-styles`, `@cloudscape-design/design-tokens`) | AWS-native console UI components, Light/Dark modes, and accessibility primitives | Apache-2.0 |
+| **`typescript`** | Compiler API AST parser for `.ts`, `.tsx`, `.js`, and `.jsx` diffs | Apache-2.0 |
+| **`@lezer/python`** | Concrete syntax tree parser for Python diffs | MIT |
+| **`node-sql-parser`** | SQL AST parser detecting DDL drops, unguarded writes, and non-concurrent indexes | Apache-2.0 |
+| **`yaml`** | AST document parser for CI workflow and IaC YAML files | ISC |
+| **`Next.js`** | React framework powering the static-exported Command Center (`output: "export"`) | MIT |
+
+---
+
 ## AI Coding Tools Disclosure
 
-Per WeMakeDevs × AWS Winter Hacks Rule 03, this project was built solo by **Dev Kumar Sharma** (`Lost-Alien`) with assistance from **Google Antigravity (Gemini)** for code scaffolding, TypeScript/Next.js implementation, CloudFormation IaC, and unit test drafting. All architecture decisions, live AWS `ap-south-1` deployments, GitHub PR integrations, and multi-viewport visual QA checks were executed and verified during the hackathon window (December 20, 2026).
+Per WeMakeDevs × AWS Winter Hacks Rule 03, this project was built solo by **Dev Kumar Sharma** (`Lost-Alien`) with assistance from **Google Antigravity (Gemini)** and **Gemini** for code scaffolding, TypeScript/Next.js implementation, CloudFormation IaC, unit test drafting, and architecture review. All architecture decisions, live AWS `ap-south-1` deployments, GitHub PR integrations, and multi-viewport visual QA checks were executed and verified during the hackathon window (December 20, 2026).
 
 ---
 

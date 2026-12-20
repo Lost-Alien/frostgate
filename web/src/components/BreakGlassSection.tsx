@@ -163,7 +163,7 @@ export function BreakGlassSection({
           header={
             <Header
               variant="h2"
-              description="Issues a single-use override bound strictly to (repo, PR #, commit SHA). DynamoDB TTL automatically re-locks the freeze."
+              description="Issues a time-boxed, SHA-pinned mutex lease bound strictly to (repo, PR #, commit SHA). DynamoDB TTL automatically re-locks the freeze."
               actions={
                 activeLease && remainingSec > 0 ? (
                   <Badge color="severity-medium">
