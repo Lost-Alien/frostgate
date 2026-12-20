@@ -12,12 +12,14 @@ Every December, peak traffic hits engineering teams right as most primary owners
 
 | Resource | URL |
 | --- | --- |
+| **Demo Video (YouTube, 2:38 HD)** | https://youtu.be/-dkiJ1L000o |
+| **Interactive Product Guide & Live Tour** | https://prod.d1pikkhj3l5tce.amplifyapp.com/#guide |
 | **Command Center (AWS Amplify HTTPS)** | https://prod.d1pikkhj3l5tce.amplifyapp.com |
 | **AWS API Gateway Health (`ap-south-1`)** | https://q8rnih2k3l.execute-api.ap-south-1.amazonaws.com/health |
 | **Protected Demo Repo (3 real PRs)** | https://github.com/Lost-Alien/frostgate-holiday-shop |
-| **PR #1 (Blocked — `DROP COLUMN` + `DELETE`)** | https://github.com/Lost-Alien/frostgate-holiday-shop/pull/1 |
-| **PR #2 (SEV-1 Hotfix — Break-Glass candidate)** | https://github.com/Lost-Alien/frostgate-holiday-shop/pull/2 |
-| **PR #3 (Allowed — Low-risk banner edit)** | https://github.com/Lost-Alien/frostgate-holiday-shop/pull/3 |
+| **PR #1 (Blocked: `DROP COLUMN` + `DELETE`)** | https://github.com/Lost-Alien/frostgate-holiday-shop/pull/1 |
+| **PR #2 (SEV-1 Hotfix: Break-Glass candidate)** | https://github.com/Lost-Alien/frostgate-holiday-shop/pull/2 |
+| **PR #3 (Allowed: Low-risk banner edit)** | https://github.com/Lost-Alien/frostgate-holiday-shop/pull/3 |
 
 ---
 
@@ -64,11 +66,11 @@ flowchart LR
   - `forbid-stale-break-glass-sha` (explicitly blocks mutated commit SHAs)
   - `forbid-high-risk-without-valid-lease`
 - **DynamoDB Key Design (`FrostGateTable-prod`, `PAY_PER_REQUEST`, SSE, TTL on `ttl_epoch`):**
-  - `LEASE#<repo>` / `ACTIVE` — `PutItem` with `ConditionExpression: "attribute_not_exists(pk) OR expires_at_epoch < :now"`. Conflicts return **HTTP 409** (`ConditionalCheckFailedException`).
-  - `LEASE#RACE#<repo>#<id>` / `ACTIVE` — isolated concurrent mutex test records (5-minute TTL cleanup).
-  - `AUDIT#<repo>` / `<iso_ts>#<eval_id>` — append-only ledger (`ConditionExpression: "attribute_not_exists(pk) AND attribute_not_exists(sk)"`).
-  - `DELIVERY#<github_delivery_id>` / `GITHUB` — webhook idempotency keys (24-hour TTL).
-  - `CONFIG#<repo>` / `FREEZE` — holiday freeze calendar, threshold, and OOO roster.
+  - `LEASE#<repo>` / `ACTIVE`: `PutItem` with `ConditionExpression: "attribute_not_exists(pk) OR expires_at_epoch < :now"`. Conflicts return **HTTP 409** (`ConditionalCheckFailedException`).
+  - `LEASE#RACE#<repo>#<id>` / `ACTIVE`: isolated concurrent mutex test records (5-minute TTL cleanup).
+  - `AUDIT#<repo>` / `<iso_ts>#<eval_id>`: append-only ledger (`ConditionExpression: "attribute_not_exists(pk) AND attribute_not_exists(sk)"`).
+  - `DELIVERY#<github_delivery_id>` / `GITHUB`: webhook idempotency keys (24-hour TTL).
+  - `CONFIG#<repo>` / `FREEZE`: holiday freeze calendar, threshold, and OOO roster.
 
 ---
 
@@ -158,4 +160,4 @@ Per WeMakeDevs × AWS Winter Hacks Rule 03, this project was built solo by **Dev
 
 ## License
 
-MIT License — Copyright (c) 2026 Dev Kumar Sharma.
+MIT License. Copyright (c) 2026 Dev Kumar Sharma.
